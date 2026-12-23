@@ -13,18 +13,21 @@ class BuildReport {
         ANALYSE_UNACCESSABLE
     };
 
-    BuildReport(SubmissionId submission_id, Status status)
-        : status_(status), submission_id_(std::move(submission_id)) {}
+    BuildReport(SubmissionId submission_id, Status status, std::string details = {});
 
     SubmissionId getSubmissionId() const { return submission_id_; }
+    Status getStatus() const;
+    const std::string& getDetails() const;
+    bool isSuccessful() const;
 
     void ok();
     void buildFailed();
     void testsFailed();
 
-    std::string statusToStr(Status);
+    static std::string statusToStr(Status status);
 
   private:
     Status status_;
     SubmissionId submission_id_;
+    std::string details_;
 };

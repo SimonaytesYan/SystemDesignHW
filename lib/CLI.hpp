@@ -1,6 +1,8 @@
 #pragma once
 
-#include <iostream>
+#include <optional>
+
+#include "Orchestrator.hpp"
 
 class ComandLineInterface {
   public:
@@ -9,44 +11,14 @@ class ComandLineInterface {
         Student
     };
 
-    ComandLineInterface(OrchestratorI& orchestrator_);
-    void run() {
-        std::cout << "\n=========Welcome into MIPTBuild=========\n";
-        std::cout << "Select teacher[" << Teacher << "] or student[" << Student << "]\n";
-
-        int user_type;
-        std::cin >> user_type;
-
-        switch (UserType(user_type))
-        {
-        case Teacher:
-            checkSubmissions();
-        case Student:
-            submitNewWork();
-        default:
-            std::cout << "Unknown user type\n";
-            return;
-        }
-    }
+    explicit ComandLineInterface(OrchestratorI& orchestrator);
+    void run();
 
   private:
-    void submitNewWork() {
-        SubmissionBuilder builder;
-        // TODO: build submission
-        Submission submission = builder.buildSubmission();
+    void submitNewWork();
+    void addAssignment();
+    void checkSubmissions();
+    std::optional<Assignment> selectAssignment();
 
-        auto build_report = orchestrator_.submitWork(std::move(submission));
-
-        // TODO: print build report
-    }
-
-    void addAssignment() {
-
-    }
-
-    void checkSubmissions() {
-    }
-
-  private:
     OrchestratorI& orchestrator_;
 };

@@ -1,17 +1,33 @@
 #pragma once
 
+#include <filesystem>
+#include <memory>
+#include <vector>
+
+#include "Assignment.hpp"
 #include "BuildReport.hpp"
 #include "FileAnalysisService.hpp"
 #include "FileStoringService.hpp"
 #include "Submission.hpp"
 
-class OrchestratorI {
-  public:
-    BuildReport submitWork(Submission&& submission);
-    const std::vector<BuildReport>& getSummary(const Assignment& assignment);
-
-    void addAssignment(Assignment&& assignment);
-    const std::vector<Assignment>& getAssignmentList();
+struct SubmissionSummary {
+    Submission submission;
+    BuildReport report;
 };
 
-std::unique_ptr<OrchestratorI> getOrchestrator();
+class OrchestratorI {
+  public:
+    virtual ~OrchestratorI() = default;
+
+    virtual BuildReport submitWork(Submission&& submission) = 0;
+    virtual std::vector<SubmissionSummary> getSummary(const Assignment& assignment) = 0;
+
+    virtual void addAssignment(Assignment&& assignment) = 0;
+    virtual std::vector<Assignment> getAssignmentList() = 0;
+};
+
+std::unique_ptr<OrchestratorI> getOrchestrator(
+    const std::filesystem::path& data_directory = ".fizbuild");
+std::unique_ptr<OrchestratorI> getOrchestrator(
+    std::unique_ptr<FileStoringServiceI> store,
+    std::unique_ptr<FileAnalysisServiceI> analysis);

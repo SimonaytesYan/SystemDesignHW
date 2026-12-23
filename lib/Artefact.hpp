@@ -11,6 +11,7 @@ class Artefact {
         : path_(std::move(path)), submission_id_(std::move(submission_id)) {}
 
     SubmissionId getSubmissionId() const { return submission_id_; }
+    const std::filesystem::path& getPath() const { return path_; }
 
   private:
     std::filesystem::path path_;
