@@ -35,7 +35,9 @@ class ComandLineInterface {
         // TODO: build submission
         Submission submission = builder.buildSubmission();
 
-        auto artefact = orchestrator_.submitWork(std::move(submission));
+        auto build_report = orchestrator_.submitWork(std::move(submission));
+
+        // TODO: print build report
     }
 
     void addAssignment() {

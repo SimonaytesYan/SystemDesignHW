@@ -2,21 +2,23 @@
 
 #include <chrono>
 #include <filesystem>
+#include <string>
+#include <utility>
 
-#include "Assignment.hpp"
+#include "Ids.hpp"
 
 class Submission {
   public:
     std::string getStudentLogin() const;
-    const Assignment& getAssignment() const;
+    AssignmentId getAssignmentId() const { return assignment_id_; }
     std::filesystem::path getOriginFilePath() const;
     std::chrono::system_clock::time_point getDate() const;
 
     friend class SubmissionBuilder;
   private:
-    Submission();
+    Submission() = default;
 
-    const Assignment& assignmet_;
+    AssignmentId assignment_id_;
     std::string student_login_;
     std::filesystem::path origin_file_path_;
     std::chrono::system_clock::time_point date_;
@@ -25,7 +27,10 @@ class Submission {
 class SubmissionBuilder {
   public:
     SubmissionBuilder& setStudentLogin(std::string student_login);
-    SubmissionBuilder& getAssignment(const Assignment& assignment);
+    SubmissionBuilder& setAssignmentId(AssignmentId assignment_id) {
+        submission_.assignment_id_ = std::move(assignment_id);
+        return *this;
+    }
     SubmissionBuilder& getOriginFilePath(std::filesystem::path path);
     SubmissionBuilder& getDate(std::chrono::system_clock::time_point date);
 

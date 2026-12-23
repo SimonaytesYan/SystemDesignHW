@@ -1,11 +1,18 @@
 #pragma once
 
 #include <filesystem>
+#include <utility>
 
-#include "Submission.hpp"
+#include "Ids.hpp"
 
 class Artefact {
+  public:
+    Artefact(std::filesystem::path path, SubmissionId submission_id)
+        : path_(std::move(path)), submission_id_(std::move(submission_id)) {}
+
+    SubmissionId getSubmissionId() const { return submission_id_; }
+
   private:
     std::filesystem::path path_;
-    const Submission& submission_;
+    SubmissionId submission_id_;
 };

@@ -1,16 +1,22 @@
 #pragma once
 
-#include "Submission.hpp"
+#include <string>
+#include <utility>
+
+#include "Ids.hpp"
 
 class BuildReport {
   public:
     enum class Status {
         OK,
         BUILD_FAILED,
-        TESTS_FAILED
+        ANALYSE_UNACCESSABLE
     };
 
-    BuildReport(const Submission& submission);
+    BuildReport(SubmissionId submission_id, Status status)
+        : status_(status), submission_id_(std::move(submission_id)) {}
+
+    SubmissionId getSubmissionId() const { return submission_id_; }
 
     void ok();
     void buildFailed();
@@ -20,5 +26,5 @@ class BuildReport {
 
   private:
     Status status_;
-    const Submission& submission_;
+    SubmissionId submission_id_;
 };

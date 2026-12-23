@@ -7,10 +7,10 @@
 
 class OrchestratorI {
   public:
-    void submitWork(Submission&& submission);
-    void addAssignment(Assignment&& assignment);
+    BuildReport submitWork(Submission&& submission);
+    const std::vector<BuildReport>& getSummary(const Assignment& assignment);
 
-    const std::vector<BuildReport>& getAssignmentSummary(const Assignment& assignment);
+    void addAssignment(Assignment&& assignment);
     const std::vector<Assignment>& getAssignmentList();
 };
 
