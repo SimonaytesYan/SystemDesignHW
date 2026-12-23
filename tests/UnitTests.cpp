@@ -1,6 +1,7 @@
 #include "BuildReport.hpp"
 #include "FileAnalysisService.hpp"
 #include "FileStoringService.hpp"
+#include "Orchestrator.hpp"
 #include "Submission.hpp"
 #include "TestSupport.hpp"
 
@@ -148,6 +149,66 @@ void storeMissingFile() {
     require(store->getSubmissionList().empty(), "Store recorded a submission without a file");
 }
 
+void storeDirectoryTree() {
+    const TemporaryDirectory directory;
+    const auto source = directory.path / "student project";
+    fs::create_directories(source / "src");
+    fs::create_directory(source / "empty");
+    writeFile(source / "src" / "main.cpp", "original code");
+    writeFile(source / "notes.txt", "notes");
+
+    auto store = getFileStoringService(directory.path / "store");
+    store->storeAssignment(Assignment("Lab"));
+    const auto assignments = store->getAssignmentList();
+    require(assignments.size() == 1, "Expected one assignment");
+    const auto artefact = store->storeSubmission(SubmissionBuilder()
+        .setAssignmentId(assignments.front().getId())
+        .setStudentLogin("student")
+        .getOriginFilePath(source)
+        .buildSubmission());
+
+    fs::remove_all(source);
+    const auto& saved = artefact.getPath();
+    require(fs::is_regular_file(saved / "notes.txt"), "Stored folder lost its top-level file");
+    require(fs::is_directory(saved / "empty"), "Stored folder lost its empty subdirectory");
+    std::ifstream saved_file(saved / "src" / "main.cpp");
+    std::string contents;
+    std::getline(saved_file, contents);
+    require(contents == "original code", "Stored folder lost its nested file contents");
+
+    const auto submissions = store->getSubmissionList();
+    require(submissions.size() == 1 && submissions.front().getOriginFilePath() == source,
+            "Store did not record the original directory path");
+}
+
+void submitDirectoryWithDataDirectory() {
+    const TemporaryDirectory directory;
+    const auto data_directory = directory.path / "application data";
+    writeFile(directory.path / "solution.txt", "solution");
+
+    auto orchestrator = getOrchestrator(data_directory);
+    orchestrator->addAssignment(Assignment("Lab"));
+    const auto assignments = orchestrator->getAssignmentList();
+    require(assignments.size() == 1, "Expected one assignment");
+    fs::create_directory(data_directory / "reports");
+    writeFile(data_directory / "reports" / "previous.report", "other student's report");
+
+    const auto report = orchestrator->submitWork(SubmissionBuilder()
+        .setAssignmentId(assignments.front().getId())
+        .setStudentLogin("student")
+        .getOriginFilePath(directory.path)
+        .buildSubmission());
+    require(report.isSuccessful(), "Submitting the parent of the data directory failed");
+    const auto stored = data_directory / "store" / "submissions" / report.getSubmissionId().value / "artifact";
+    require(fs::is_regular_file(stored / "solution.txt"), "Stored folder lost the original file");
+    require(!fs::exists(stored / data_directory.filename()), "Submission included FizBuild's data directory");
+
+    orchestrator = getOrchestrator(data_directory);
+    const auto summary = orchestrator->getSummary(assignments.front());
+    require(summary.size() == 1 && summary.front().report.isSuccessful(),
+            "Folder report is missing from the summary after reopening the application");
+}
+
 void analyzeFileSizes() {
     const TemporaryDirectory directory;
     const auto root = directory.path / "reports";
@@ -172,6 +233,26 @@ void analyzeFileSizes() {
     require(!analysis->getReport({"missing"}), "Expected no report for an unknown submission");
 }
 
+void analyzeDirectories() {
+    const TemporaryDirectory directory;
+    const auto empty = directory.path / "empty";
+    const auto empty_files = directory.path / "empty-files";
+    const auto solution = directory.path / "solution";
+    fs::create_directory(empty);
+    fs::create_directories(empty_files / "nested");
+    fs::create_directories(solution / "nested");
+    writeFile(empty_files / "nested" / "blank.txt", "");
+    writeFile(solution / "nested" / "main.cpp", "hello");
+
+    auto analysis = getFileAnalysisService(directory.path / "reports");
+    require(analysis->analyseArtefact(Artefact(empty, {"empty-directory"})).getStatus() == Status::BUILD_FAILED,
+            "Empty folder passed");
+    require(analysis->analyseArtefact(Artefact(empty_files, {"empty-files"})).getStatus() == Status::BUILD_FAILED,
+            "Folder with only empty files passed");
+    require(analysis->analyseArtefact(Artefact(solution, {"solution"})).isSuccessful(),
+            "Folder with a nested nonempty file did not pass");
+}
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -180,6 +261,9 @@ int main(int argc, char* argv[]) {
         {"report_status", reportStatus},
         {"store_persistence", storePersistence},
         {"store_missing_file", storeMissingFile},
+        {"store_directory_tree", storeDirectoryTree},
+        {"submit_directory_with_data_directory", submitDirectoryWithDataDirectory},
         {"analyze_file_sizes", analyzeFileSizes},
+        {"analyze_directories", analyzeDirectories},
     });
 }

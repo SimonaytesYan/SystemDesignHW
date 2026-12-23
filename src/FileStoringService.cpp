@@ -15,8 +15,9 @@ namespace {
 
 class FileStoringService final : public FileStoringServiceI {
   public:
-    explicit FileStoringService(const fs::path& root)
-        : assignments_(root / "assignments"), submissions_(root / "submissions") {}
+    FileStoringService(const fs::path& root, const fs::path& data_directory)
+        : assignments_(root / "assignments"), submissions_(root / "submissions"),
+          data_directory_(data_directory.empty() ? root : data_directory) {}
 
     Artefact storeSubmission(const Submission& submission) override {
         const auto assignment_id = submission.getAssignmentId();
@@ -30,13 +31,18 @@ class FileStoringService final : public FileStoringServiceI {
         if (login.empty()) {
             throw std::invalid_argument("Укажите логин студента");
         }
-        if (!fs::is_regular_file(source)) {
-            throw std::invalid_argument("Файл сдачи не найден или не является обычным файлом: " + source.string());
+        const auto source_status = fs::status(source);
+        if (!fs::is_regular_file(source_status) && !fs::is_directory(source_status)) {
+            throw std::invalid_argument("Укажите путь к существующему файлу или папке: " + source.string());
         }
 
         local_records::PendingDirectory directory(submissions_);
-        const auto stored_file = directory.path() / "artifact";
-        fs::copy_file(source, stored_file);
+        const auto stored_path = directory.path() / "artifact";
+        if (fs::is_directory(source_status)) {
+            copyDirectory(source, stored_path);
+        } else {
+            fs::copy_file(source, stored_path);
+        }
 
         const auto timestamp = std::chrono::duration_cast<std::chrono::nanoseconds>(
             submission.getDate().time_since_epoch());
@@ -46,7 +52,7 @@ class FileStoringService final : public FileStoringServiceI {
                  << std::quoted(source.string()) << '\n'
                  << timestamp.count() << '\n';
 
-        Artefact artefact(stored_file, SubmissionId{directory.path().filename().string()});
+        Artefact artefact(stored_path, SubmissionId{directory.path().filename().string()});
         local_records::writeAtomically(directory.path() / "metadata", metadata.str());
         directory.keep();
         return artefact;
@@ -105,12 +111,41 @@ class FileStoringService final : public FileStoringServiceI {
     }
 
   private:
+    void copyDirectory(const fs::path& source, const fs::path& destination) const {
+        const auto root = fs::canonical(source);
+        if (isDataDirectory(root)) {
+            throw std::invalid_argument("Укажите папку с работой. Выбран каталог данных ФизBuild: " + source.string());
+        }
+
+        fs::create_directory(destination);
+        for (fs::recursive_directory_iterator entry(root), end; entry != end; ++entry) {
+            const auto& path = entry->path();
+            const auto status = entry->symlink_status();
+            const auto target = destination / path.lexically_relative(root);
+            if (fs::is_directory(status)) {
+                if (isDataDirectory(path)) {
+                    entry.disable_recursion_pending();
+                } else {
+                    fs::create_directory(target);
+                }
+            } else if (fs::is_regular_file(status)) {
+                fs::copy_file(path, target);
+            }
+        }
+    }
+
+    bool isDataDirectory(const fs::path& path) const {
+        return fs::equivalent(path, data_directory_) || fs::equivalent(path, submissions_);
+    }
+
     fs::path assignments_;
     fs::path submissions_;
+    fs::path data_directory_;
 };
 
 }  // namespace
 
-std::unique_ptr<FileStoringServiceI> getFileStoringService(const fs::path& root) {
-    return std::make_unique<FileStoringService>(root);
+std::unique_ptr<FileStoringServiceI> getFileStoringService(
+    const fs::path& root, const fs::path& data_directory) {
+    return std::make_unique<FileStoringService>(root, data_directory);
 }

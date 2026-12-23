@@ -12,27 +12,45 @@ namespace fs = std::filesystem;
 
 namespace {
 
+using Status = BuildReport::Status;
+
+struct AnalysisResult {
+    Status status;
+    std::string details;
+};
+
+AnalysisResult checkArtefact(const fs::path& path) {
+    const auto status = fs::status(path);
+    if (fs::is_regular_file(status)) {
+        const auto size = fs::file_size(path);
+        if (size == 0) {
+            return {Status::BUILD_FAILED, "Файл пуст"};
+        }
+        return {Status::OK, "Размер файла: " + std::to_string(size) + " байт"};
+    }
+    if (fs::is_directory(status)) {
+        for (const auto& entry : fs::recursive_directory_iterator(path)) {
+            if (fs::is_regular_file(entry.symlink_status()) && entry.file_size() > 0) {
+                return {Status::OK, "В папке есть непустой файл"};
+            }
+        }
+        return {Status::BUILD_FAILED, "В папке нет непустых файлов"};
+    }
+    throw std::runtime_error("Сохранённый артефакт недоступен: " + path.string());
+}
+
 class FileAnalysisService final : public FileAnalysisServiceI {
   public:
     explicit FileAnalysisService(fs::path root) : root_(std::move(root)) {}
 
     BuildReport analyseArtefact(const Artefact& artefact) override {
-        const auto& file = artefact.getPath();
-        if (!fs::is_regular_file(file)) {
-            throw std::runtime_error("Сохранённый файл недоступен: " + file.string());
-        }
-
-        const auto size = fs::file_size(file);
-        const bool has_content = size != 0;
-        const auto status = has_content ? BuildReport::Status::OK : BuildReport::Status::BUILD_FAILED;
-        const auto details = has_content
-            ? "Размер файла: " + std::to_string(size) + " байт"
-            : "Файл пуст";
-        BuildReport report(artefact.getSubmissionId(), status, details);
+        auto [status, details] = checkArtefact(artefact.getPath());
 
         std::ostringstream metadata;
         metadata << BuildReport::statusToStr(status) << '\n' << std::quoted(details) << '\n';
-        local_records::writeAtomically(reportPath(report.getSubmissionId()), metadata.str());
+        const auto submission_id = artefact.getSubmissionId();
+        BuildReport report(submission_id, status, std::move(details));
+        local_records::writeAtomically(reportPath(submission_id), metadata.str());
         return report;
     }
 

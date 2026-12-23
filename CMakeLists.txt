@@ -43,7 +43,10 @@ if(BUILD_TESTING)
     register_fizbuild_tests(fizbuild_unit_tests service
         store_persistence
         store_missing_file
+        store_directory_tree
+        submit_directory_with_data_directory
         analyze_file_sizes
+        analyze_directories
     )
     register_fizbuild_tests(fizbuild_mock_tests mock
         submit_success

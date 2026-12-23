@@ -1,3 +1,4 @@
 .vscode/*
 /build/
 /.fizbuild/
+TEST_DIR

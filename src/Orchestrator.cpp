@@ -66,7 +66,7 @@ class Orchestrator final : public OrchestratorI {
 }  // namespace
 
 std::unique_ptr<OrchestratorI> getOrchestrator(const std::filesystem::path& data_directory) {
-    return getOrchestrator(getFileStoringService(data_directory / "store"),
+    return getOrchestrator(getFileStoringService(data_directory / "store", data_directory),
                            getFileAnalysisService(data_directory / "reports"));
 }
 

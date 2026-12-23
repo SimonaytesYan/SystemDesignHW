@@ -72,7 +72,7 @@ void ComandLineInterface::submitNewWork() {
     if (!login) {
         return;
     }
-    const auto path = prompt("Путь к файлу > ");
+    const auto path = prompt("Путь к файлу или папке > ");
     if (!path) {
         return;
     }

@@ -20,4 +20,5 @@ class FileStoringServiceI {
 };
 
 std::unique_ptr<FileStoringServiceI> getFileStoringService(
-    const std::filesystem::path& root = ".fizbuild/store");
+    const std::filesystem::path& root = ".fizbuild/store",
+    const std::filesystem::path& data_directory = {});
